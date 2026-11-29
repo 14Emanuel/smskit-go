@@ -4,9 +4,10 @@ import "testing"
 
 func TestNormalizeStatus(t *testing.T) {
 	mapping := map[string]MessageStatus{
-		"Accepted": StatusAccepted,
+		"accepted": StatusAccepted,
 		"queued":   StatusQueued,
 		"sent":     StatusSent,
+		"pending":  "",
 	}
 
 	tests := []struct {
@@ -15,10 +16,13 @@ func TestNormalizeStatus(t *testing.T) {
 		mapping        map[string]MessageStatus
 		want           MessageStatus
 	}{
-		{name: "known status", providerStatus: "Accepted", mapping: mapping, want: StatusAccepted},
-		{name: "another known status", providerStatus: "queued", mapping: mapping, want: StatusQueued},
+		{name: "known status", providerStatus: "accepted", mapping: mapping, want: StatusAccepted},
+		{name: "known status uppercase", providerStatus: "QUEUED", mapping: mapping, want: StatusQueued},
+		{name: "known status mixed case", providerStatus: "Queued", mapping: mapping, want: StatusQueued},
+		{name: "known status padded", providerStatus: " queued ", mapping: mapping, want: StatusQueued},
 		{name: "unrecognized status", providerStatus: "delivering", mapping: mapping, want: StatusUnknown},
 		{name: "empty status", providerStatus: "", mapping: mapping, want: StatusUnknown},
+		{name: "empty mapped value", providerStatus: "pending", mapping: mapping, want: StatusUnknown},
 		{name: "nil mapping", providerStatus: "sent", mapping: nil, want: StatusUnknown},
 	}
 

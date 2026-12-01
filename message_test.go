@@ -6,13 +6,24 @@ import (
 )
 
 func TestSMSMessageValidate(t *testing.T) {
-	if err := (SMSMessage{Body: "hello"}).Validate(); !errors.Is(err, ErrInvalidRequest) {
-		t.Fatalf("expected invalid request, got %v", err)
+	tests := []struct {
+		name    string
+		msg     SMSMessage
+		wantErr bool
+	}{
+		{"missing recipient", SMSMessage{Body: "hello"}, true},
+		{"missing body", SMSMessage{To: "+254700000000"}, true},
+		{"valid", SMSMessage{To: "+254700000000", Body: "hello"}, false},
 	}
-	if err := (SMSMessage{To: "+254700000000"}).Validate(); !errors.Is(err, ErrInvalidRequest) {
-		t.Fatalf("expected invalid request, got %v", err)
-	}
-	if err := (SMSMessage{To: "+254700000000", Body: "hello"}).Validate(); err != nil {
-		t.Fatalf("unexpected validation error: %v", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.msg.Validate()
+			if tt.wantErr && !errors.Is(err, ErrInvalidRequest) {
+				t.Fatalf("want ErrInvalidRequest, got %v", err)
+			}
+			if !tt.wantErr && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }

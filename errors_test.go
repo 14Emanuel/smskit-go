@@ -26,3 +26,10 @@ func TestProviderErrorErrorWithoutCode(t *testing.T) {
 		t.Errorf("Error() = %q, want %q", got, want)
 	}
 }
+
+func TestProviderErrorErrorWithCode(t *testing.T) {
+	err := &ProviderError{Provider: "test", Code: "E42", Message: "bad request"}
+	if got, want := err.Error(), "test: E42: bad request"; got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+}

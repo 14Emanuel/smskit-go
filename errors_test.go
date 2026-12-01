@@ -19,3 +19,10 @@ func TestProviderErrorAs(t *testing.T) {
 		t.Fatalf("lost data: %+v", pe)
 	}
 }
+
+func TestProviderErrorErrorWithoutCode(t *testing.T) {
+	err := &ProviderError{Provider: "test", Message: "bad request"}
+	if got, want := err.Error(), "test: bad request"; got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+}

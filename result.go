@@ -1,6 +1,9 @@
 package smskit
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // MessageStatus is the conservative normalized status of a message.
 type MessageStatus string
@@ -29,4 +32,21 @@ type SendResult struct {
 	Provider       string
 	ProviderStatus string
 	Raw            json.RawMessage
+}
+
+// NormalizeStatus returns the mapped status for a provider status.
+// It normalizes the provider status and mapping keys by trimming surrounding
+// whitespace and lowercasing before lookup. If the provider status is not
+// recognized or the mapped value is empty, it returns StatusUnknown.
+func NormalizeStatus(providerStatus string, mapping map[string]MessageStatus) MessageStatus {
+	normalized := strings.ToLower(strings.TrimSpace(providerStatus))
+	for key, status := range mapping {
+		if strings.ToLower(strings.TrimSpace(key)) == normalized {
+			if status == "" {
+				return StatusUnknown
+			}
+			return status
+		}
+	}
+	return StatusUnknown
 }

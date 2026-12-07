@@ -50,6 +50,18 @@ func msg() smskit.SMSMessage {
 	return smskit.SMSMessage{To: "254700000000", From: "company-x", Body: "hello"}
 }
 
+func assertNoLeak(t *testing.T, err error) {
+	t.Helper()
+	if err == nil {
+		return
+	}
+	for _, s := range []string{testKey, "254700000000", "hello"} {
+		if strings.Contains(err.Error(), s) {
+			t.Errorf("error leaks %q: %v", s, err)
+		}
+	}
+}
+
 func TestNewRejectsEmptyKey(t *testing.T) {
 	if _, err := New(Config{}); !errors.Is(err, smskit.ErrInvalidRequest) {
 		t.Fatalf("err = %v, want ErrInvalidRequest", err)
@@ -126,6 +138,7 @@ func TestSendErrors(t *testing.T) {
 		{"405", 405, `{}`, smskit.ErrorProvider, false, ""},
 		{"429", 429, `{}`, smskit.ErrorRateLimited, true, ""},
 		{"500", 500, `oops`, smskit.ErrorTemporary, true, ""},
+		{"500 unknown text drops phone", 500, `{"message":"failed for 254700000000"}`, smskit.ErrorTemporary, true, "Internal Server Error"},
 		{"503", 503, ``, smskit.ErrorTemporary, true, ""},
 		{"malformed json", 200, `{not json`, smskit.ErrorProvider, false, "malformed response"},
 		{"empty body", 200, ``, smskit.ErrorProvider, false, "malformed response"},
@@ -152,11 +165,7 @@ func TestSendErrors(t *testing.T) {
 			if tc.message != "" && pe.Message != tc.message {
 				t.Errorf("message = %q, want %q", pe.Message, tc.message)
 			}
-			for _, s := range []string{testKey, "254700000000", "hello"} {
-				if strings.Contains(err.Error(), s) {
-					t.Errorf("error leaks %q: %v", s, err)
-				}
-			}
+			assertNoLeak(t, err)
 		})
 	}
 }
@@ -164,13 +173,15 @@ func TestSendErrors(t *testing.T) {
 func TestInvalidInputMakesNoRequest(t *testing.T) {
 	c, n := newClient(t, func(w http.ResponseWriter, r *http.Request) {}, nil)
 	for _, m := range []smskit.SMSMessage{
-		{From: "x", Body: "b"},
+		{From: "x", Body: "hello"},
 		{To: "254700000000", From: "x"},
-		{To: "254700000000", Body: "b"},
+		{To: "254700000000", Body: "hello"},
 	} {
-		if _, err := c.SendSMS(context.Background(), m); !errors.Is(err, smskit.ErrInvalidRequest) {
+		_, err := c.SendSMS(context.Background(), m)
+		if !errors.Is(err, smskit.ErrInvalidRequest) {
 			t.Errorf("%+v: err = %v", m, err)
 		}
+		assertNoLeak(t, err)
 	}
 	if atomic.LoadInt32(n) != 0 {
 		t.Errorf("%d requests sent", *n)
@@ -186,6 +197,7 @@ func TestCancelledContext(t *testing.T) {
 	if !errors.As(err, &pe) || pe.Kind != smskit.ErrorTransport || pe.Retryable {
 		t.Fatalf("err = %v", err)
 	}
+	assertNoLeak(t, err)
 }
 
 func TestTimeoutNotRetried(t *testing.T) {
@@ -197,9 +209,7 @@ func TestTimeoutNotRetried(t *testing.T) {
 	if !errors.As(err, &pe) || pe.Kind != smskit.ErrorTransport || pe.Retryable {
 		t.Fatalf("err = %v", err)
 	}
-	if strings.Contains(err.Error(), testKey) {
-		t.Errorf("error leaks key: %v", err)
-	}
+	assertNoLeak(t, err)
 	if got := atomic.LoadInt32(n); got != 1 {
 		t.Errorf("requests = %d, want exactly 1 (no retry)", got)
 	}
@@ -249,7 +259,5 @@ func TestResponseBodyLimit(t *testing.T) {
 	if !errors.As(err, &pe) || pe.Kind != smskit.ErrorTransport || pe.Retryable {
 		t.Fatalf("err = %v, want non-retryable ErrorTransport", err)
 	}
-	if strings.Contains(err.Error(), testKey) {
-		t.Errorf("error leaks key: %v", err)
-	}
+	assertNoLeak(t, err)
 }
